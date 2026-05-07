@@ -24,9 +24,8 @@ export default function BookmarksPage() {
     <div>
       <div className="page-header">
         <h1 className="page-title">
-          Bookmarks
-          {!loading && (
-            <span className="bookmarks-count">{bookmarks.length}</span>
+          Bookmarks{!loading && (
+            <> <span className="bookmarks-count">{bookmarks.length}</span></>
           )}
         </h1>
         <p className="page-subtitle">Articles you saved for later</p>

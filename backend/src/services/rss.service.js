@@ -2,24 +2,41 @@ const RSSParser = require('rss-parser');
 const Article = require('../models/Article');
 const Source = require('../models/Source');
 const { sha256 } = require('../utils/hash');
+const { enrichArticles } = require('./ogImage.service');
 const logger = require('../config/logger');
 
 const parser = new RSSParser({
   customFields: {
-    item: [['media:content', 'mediaContent', { keepArray: false }]],
+    item: [
+      ['media:content', 'mediaContent', { keepArray: true }],
+      ['media:thumbnail', 'mediaThumbnail', { keepArray: true }],
+    ],
   },
 });
 
-/**
- * Extract image URL from RSS item — checks enclosure, media:content, then falls back to null.
- */
+const pickUrl = (node) => node?.$?.url || node?.url || null;
+
 const extractImage = (item) => {
-  if (item.enclosure && item.enclosure.url && item.enclosure.type?.startsWith('image')) {
+  if (item.enclosure?.url && (!item.enclosure.type || item.enclosure.type.startsWith('image'))) {
     return item.enclosure.url;
   }
-  if (item.mediaContent && item.mediaContent.$?.url) {
-    return item.mediaContent.$.url;
+  if (Array.isArray(item.mediaThumbnail)) {
+    for (const t of item.mediaThumbnail) {
+      const u = pickUrl(t);
+      if (u) return u;
+    }
   }
+  if (Array.isArray(item.mediaContent)) {
+    for (const m of item.mediaContent) {
+      const u = pickUrl(m);
+      const medium = m?.$?.medium;
+      const type = m?.$?.type;
+      if (u && (!medium || medium === 'image') && (!type || type.startsWith('image'))) return u;
+    }
+  }
+  const html = item['content:encoded'] || item.content || item.description || '';
+  const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+  if (match) return match[1];
   return null;
 };
 
@@ -63,8 +80,12 @@ const fetchFromSource = async (source) => {
     });
 
     const result = await Article.bulkWrite(operations, { ordered: false });
-    // Update source's lastFetchedAt timestamp
     await Source.findByIdAndUpdate(source._id, { lastFetchedAt: new Date() });
+
+    const upsertedIds = Object.values(result.upsertedIds || {});
+    if (upsertedIds.length > 0) {
+      enrichArticles(upsertedIds).catch((e) => logger.error(`enrichArticles error: ${e.message}`));
+    }
 
     return result.upsertedCount || 0;
   } catch (err) {

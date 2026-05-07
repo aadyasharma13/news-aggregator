@@ -24,11 +24,11 @@ exports.subscribe = async (req, res, next) => {
     const { category } = req.body;
     if (!category) return res.status(400).json({ message: 'Category is required' });
 
-    const user = await User.findById(req.user._id);
-    if (!user.subscriptions.includes(category)) {
-      user.subscriptions.push(category);
-      await user.save();
-    }
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $addToSet: { subscriptions: category } },
+      { new: true },
+    );
     res.json({ subscriptions: user.subscriptions });
   } catch (err) {
     next(err);
@@ -40,9 +40,11 @@ exports.unsubscribe = async (req, res, next) => {
     const { category } = req.body;
     if (!category) return res.status(400).json({ message: 'Category is required' });
 
-    const user = await User.findById(req.user._id);
-    user.subscriptions = user.subscriptions.filter((s) => s !== category);
-    await user.save();
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $pull: { subscriptions: category } },
+      { new: true },
+    );
     res.json({ subscriptions: user.subscriptions });
   } catch (err) {
     next(err);

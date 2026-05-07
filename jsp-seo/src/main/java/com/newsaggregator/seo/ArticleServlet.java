@@ -16,7 +16,7 @@ public class ArticleServlet extends HttpServlet {
 
     private String getBackendUrl() {
         String env = System.getenv("BACKEND_API_URL");
-        return (env != null && !env.isBlank()) ? env : "http://localhost:5000";
+        return (env != null && !env.isBlank()) ? env : "http://localhost:5001";
     }
 
     @Override
@@ -48,7 +48,7 @@ public class ArticleServlet extends HttpServlet {
         }
 
         JSONObject json = new JSONObject(sb.toString());
-        req.setAttribute("articleId", json.optString("id", id));
+        req.setAttribute("articleId", json.optString("_id", json.optString("id", id)));
         req.setAttribute("title", json.optString("title", "Untitled"));
         req.setAttribute("description", json.optString("description", ""));
         req.setAttribute("imageUrl", json.optString("imageUrl", ""));
